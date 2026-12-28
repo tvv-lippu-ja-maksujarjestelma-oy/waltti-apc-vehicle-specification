@@ -35,8 +35,11 @@ If the vehicle passes two stops in less than 15 seconds, the counts of both stop
 
 Therefore:
 
-- Send the counts for a stop as soon as possible, at the latest 5 seconds after the doors close.
+- Send the counts for a stop as soon as possible. The target is at most 5 seconds after the doors close.
   This target gives the best stop matching, but Waltti-APC cannot promise the correct stop for every message.
+  It is not an age limit: send late messages too, see [Buffering](#buffering).
+- Set `tst` to the time when the counts were generated in the vehicle, not to the time of sending.
+  If the messages go through your own server, the server must not change `tst`.
 - If nobody boards or alights at a stop, you do not need to send a message.
 - Keep the clock of the counting system synchronized, for example with NTP or GNSS time, so that `tst` is correct.
 
@@ -334,22 +337,14 @@ To avoid data loss due to power outages or connection problems, it is recommende
 
 MQTT client libraries will not usually do this for you but will offer the necessary callbacks.
 
-Waltti-APC matches the messages to stops by arrival time, see [Timing](#timing).
-A late message is added to the stop whose counts Waltti-APC closes next, which is usually a wrong stop.
+If the connection is down, store the messages, for example in a deque or ring buffer that can contain messages for a week.
+If a size limit is reached, throw away the oldest messages first.
 
-There are two kinds of buffered messages:
+When the connection works again, send all the stored messages, whatever their age, the oldest first.
+Do not change `tst` or `messageId`.
 
-- Messages that the MQTT client has published but the broker has not acknowledged.
-  With clean session set to false, the MQTT client must send them again after a reconnect, whatever their age.
-  This is required by the MQTT protocol.
-- Messages that your application keeps because it could not give them to the MQTT client, for example during a connection problem or after a power outage.
-
-For the messages that your application keeps, after a reconnect:
-
-- Publish the messages whose `tst` is at most 15 seconds old.
-- Do not publish older messages automatically.
-  Keep them, for example in a deque or ring buffer that can contain messages for a week, and throw away the oldest messages first if a size limit is reached.
-  Contact Waltti if you need to deliver them.
+Waltti-APC does not yet match late messages to the correct stop, see [Timing](#timing).
+Send them anyway, so that the counts are not lost.
 
 ## Onboarding
 
